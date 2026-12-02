@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Georgia Biology EOC — 3D Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; background: #090A0F; color: #e2e8f0; margin: 0; }
+    .perspective-1200 { perspective: 1200px; }
+    .preserve-3d { transform-style: preserve-3d; }
+    .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    select option { background: #12141C; color: #f8fafc; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#090A0F] text-slate-200 antialiased">
+  <div id="err-banner" class="hidden bg-rose-600 px-4 py-2 text-center text-xs font-medium text-white"></div>
+
+  <header class="sticky top-0 z-40 border-b border-white/[0.07] bg-[#090A0F]/90 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+      <div class="flex items-center gap-3">
+        <span class="text-sm font-semibold tracking-tight text-white">GA Biology EOC</span>
+        <span class="text-xs text-slate-500">/</span>
+        <select id="domain-select" onchange="selectDomain(this.value)" class="cursor-pointer rounded-lg border border-white/10 bg-[#131620] px-3 py-1.5 text-xs font-medium text-white outline-none hover:border-white/25"></select>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="mastery-bar" class="hidden text-xs text-slate-400 sm:inline"></span>
+        <div class="flex rounded-lg border border-white/10 bg-[#12141C] p-0.5">
+          <button id="btn-mode-simple" onclick="setMode('simple')" class="rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white">Simple</button>
+          <button id="btn-mode-official" onclick="setMode('official')" class="rounded-md px-2.5 py-1 text-[11px] font-medium text-slate-400 hover:text-white">GA Standard</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-5xl space-y-6 px-5 py-8">
+    <section id="domain-hero" class="space-y-4"></section>
+
+    <section class="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0F1117]">
+      <div class="relative h-[430px] w-full">
+        <div id="three-container" class="h-full w-full cursor-grab active:cursor-grabbing"></div>
+        <div class="pointer-events-none absolute right-3 top-3 rounded-md bg-black/50 px-2.5 py-1 text-[10px] text-slate-400">Drag to rotate • Scroll to zoom</div>
+      </div>
+      <div id="scene-hud" class="border-t border-white/[0.07] bg-[#12151E] px-4 py-3"></div>
+    </section>
+
+    <section class="space-y-3">
+      <div class="rounded-xl border border-white/[0.08] bg-[#11131A]">
+        <button onclick="toggleDrawer('models')" class="flex w-full items-center justify-between px-5 py-4 text-left">
+          <div><div class="text-sm font-medium text-white">3 Core Mental Models & Trap Check</div><div class="text-xs text-slate-400">Short EOC rules without paragraphs</div></div>
+          <span id="chev-models" class="text-xs text-slate-400">Hide ▲</span>
+        </button>
+        <div id="drawer-models" class="border-t border-white/[0.06] px-5 py-4">
+          <div id="mental-models" class="grid gap-4 md:grid-cols-3"></div>
+          <div id="eoc-trap" class="mt-4"></div>
+        </div>
+      </div>
+
+      <div class="rounded-xl border border-white/[0.08] bg-[#11131A]">
+        <button onclick="toggleDrawer('graph')" class="flex w-full items-center justify-between px-5 py-4 text-left">
+          <div><div class="text-sm font-medium text-white">EOC Graph Reader (No Math)</div><div class="text-xs text-slate-400">Click curve points to read trends</div></div>
+          <span id="chev-graph" class="text-xs text-slate-400">Open ▼</span>
+        </button>
+        <div id="drawer-graph" class="hidden border-t border-white/[0.06] px-5 py-5"><div id="graph-lab"></div></div>
+      </div>
+
+      <div class="rounded-xl border border-white/[0.08] bg-[#11131A]">
+        <button onclick="toggleDrawer('cards')" class="flex w-full items-center justify-between px-5 py-4 text-left">
+          <div><div class="text-sm font-medium text-white">Flashcards (Spacebar to Flip)</div><div class="text-xs text-slate-400">6 quick recognition cards</div></div>
+          <span id="chev-cards" class="text-xs text-slate-400">Open ▼</span>
+        </button>
+        <div id="drawer-cards" class="hidden border-t border-white/[0.06] px-5 py-5"><div id="flashcards-box"></div></div>
+      </div>
+
+      <div class="rounded-xl border border-white/[0.08] bg-[#11131A]">
+        <button onclick="toggleDrawer('quiz')" class="flex w-full items-center justify-between px-5 py-4 text-left">
+          <div><div class="text-sm font-medium text-white">Practice Quiz (6 Georgia EOC Questions)</div><div class="text-xs text-slate-400">2026 blueprint questions + instant feedback</div></div>
+          <span id="chev-quiz" class="text-xs text-slate-400">Open ▼</span>
+        </button>
+        <div id="drawer-quiz" class="hidden border-t border-white/[0.06] px-5 py-5"><div id="quiz-box"></div></div>
+      </div>
+
+      <div class="rounded-xl border border-white/[0.08] bg-[#11131A]">
+        <button onclick="toggleDrawer('coach')" class="flex w-full items-center justify-between px-5 py-4 text-left">
+          <div><div class="text-sm font-medium text-white">Memory Coach & 6-Line Cheat Sheet</div><div id="time-subtitle" class="text-xs text-slate-400">Adapts automatically to time of day</div></div>
+          <span id="chev-coach" class="text-xs text-slate-400">Open ▼</span>
+        </button>
+        <div id="drawer-coach" class="hidden border-t border-white/[0.06] px-5 py-5"><div id="coach-box"></div></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    window.onerror = function (msg) {
+      const b = document.getElementById("err-banner");
+      if (b) { b.textContent = "Error: " + msg; b.classList.remove("hidden"); }
+    };
+
+    const DOMAINS = [
+      {
+        id: "evolution", code: "SB6 & SB4", weight: "~30% (Evolution 17% + Classification 13%)", title: "Evolution, Cladograms & Viruses", shortTitle: "Evolution & Viruses",
+        memoryAnchor: "Environments filter pre-existing traits so camouflaged ones survive; Viruses are NON-LIVING because they need a host cell.",
+        trapAlert: "Trap: Organisms never 'try' to evolve. Viruses are NOT alive (no cells, no ATP metabolism, need a host).",
+        simpleOverview: "Populations shift over generations. Close cladogram branches mean similar DNA. Viruses hijack living cells.",
+        officialStandard: "GSE SB6 & SB4: Natural selection, speciation, biochemical ancestry, cladograms, and viruses vs. living cells.",
+        mentalModels: [
+          { title: "Variation Comes First", simple: "Mutations create different traits BEFORE predators arrive.", official: "SB6b/d: Pre-existing variation fuels natural selection." },
+          { title: "Cladograms = Family Tree", simple: "Close branches = recent common ancestor & matching DNA.", official: "SB4b/SB6c: DNA homology reveals evolutionary relatedness." },
+          { title: "Viruses Are Non-Living", simple: "Viruses have DNA/RNA + protein coat, but NO cells and need a host.", official: "SB4c: Viruses lack cells and independent metabolism." }
+        ],
+        graph: {
+          type: "directional_selection", title: "Directional Selection Shift", xAxis: "Fur Color (Light -> Dark)", yAxis: "Surviving Rabbits",
+          takeaway: "When snow melts into dark dirt, survival shifts right toward darker fur.",
+          quickCheck: { q: "If snow returns, which way does the curve shift?", a: "Left—white rabbits regain camouflage." },
+          notes: [
+            { id: "x", label: "X-Axis", x: 50, y: 90, cx: 210, cy: 184, title: "Trait Range", detail: "Fur colors light (left) to dark (right)." },
+            { id: "y", label: "Y-Axis", x: 12, y: 48, cx: 46, cy: 105, title: "Survivors", detail: "Taller peak = more surviving rabbits." },
+            { id: "old", label: "Old Peak", x: 35, y: 23, cx: 145, cy: 55, title: "Arctic Snow", detail: "White rabbits blend in best on snow." },
+            { id: "new", label: "New Peak", x: 68, y: 23, cx: 268, cy: 55, title: "Forest Dirt", detail: "Hawks spot white rabbits; dark fur wins." }
+          ]
+        },
+        flashcards: [
+          { front: "Are viruses living organisms on the EOC?", back: "No—no cells, no ATP metabolism, must hijack a host cell." },
+          { front: "Why do antibiotics fail against viruses?", back: "Antibiotics kill living bacteria, not non-living viruses." },
+          { front: "Can one rabbit evolve white fur on snow?", back: "No. Individuals can't change DNA; populations evolve over generations." },
+          { front: "What do close cladogram branch nodes mean?", back: "Recent common ancestor and very similar DNA." },
+          { front: "Homologous vs. Analogous structures?", back: "Homologous = shared ancestor bones. Analogous = similar job, different ancestor." },
+          { front: "What does 'Biological Fitness' mean?", back: "Surviving and leaving fertile offspring." }
+        ],
+        quiz: [
+          { q: "Why are viruses classified as non-living on the Georgia EOC?", opts: ["No DNA/RNA", "Lack cells and cannot reproduce without a host cell", "Made of lipids", "Make too much ATP"], correct: 1, exp: "Viruses lack cells and independent reproduction." },
+          { q: "Black lava covers sand. Over 20 generations, mice turn mostly black. Why?", opts: ["Tan mice mutated on purpose", "Black mice already existed, camouflaged better, and reproduced more", "Hawks ate black mice", "Sun darkened fur"], correct: 1, exp: "Selection acts on pre-existing variation." },
+          { q: "Drought leaves hard seeds, shifting finch beaks right. This is:", opts: ["Directional selection", "Stabilizing selection", "Instant speciation", "Genetic drift"], correct: 0, exp: "Shifting toward one extreme is directional selection." },
+          { q: "Strongest proof two species share a recent common ancestor:", opts: ["Same ocean", "Nearly identical DNA and amino acid sequences", "Both have wings", "Same diet"], correct: 1, exp: "Biochemical (DNA/protein) similarity is strongest proof." },
+          { q: "Species A & B share a close cladogram node; C branched earlier. True:", opts: ["A & C closest", "A & B share a more recent common ancestor", "C evolved into A", "No DNA"], correct: 1, exp: "Closer nodes indicate closer common ancestry." },
+          { q: "Insects survive a pesticide after 5 years of spraying. Why?", opts: ["Spray made them strong", "Resistant insects already existed, survived, and reproduced", "Dodged spray", "Became food"], correct: 1, exp: "Pre-existing resistance alleles survive and spread." }
+        ]
+      },
+      {
+        id: "chemistry", code: "SB1", weight: "Part of Cells (~20% of EOC)", title: "Cells, Water Polarity & Macromolecules", shortTitle: "Water & Macromolecules",
+        memoryAnchor: "Water is a polar magnet (d- O, d+ H) linked by Hydrogen Bonds; Carbs = quick fuel, Lipids = membranes, Proteins = workers, DNA = code.",
+        trapAlert: "Trap: Prokaryotes (bacteria) have NO nucleus—just DNA, ribosomes, and a cell membrane!",
+        simpleOverview: "Polar water floats as ice and holds heat. Four carbon macromolecules build and power cells.",
+        officialStandard: "GSE SB1a/c/d: Prokaryote vs. eukaryote cells, 4 macromolecules, and water polarity.",
+        mentalModels: [
+          { title: "Water is a Magnet", simple: "d- Oxygen attracts d+ Hydrogens of nearby waters via Hydrogen Bonds.", official: "SB1d: Polarity causes cohesion, adhesion, high specific heat, and floating ice." },
+          { title: "Carbs vs. Lipids", simple: "Carbs = quick energy now. Lipids = long-term storage & waterproof membranes.", official: "SB1c: Sugars fuel ATP; hydrophobic lipids form bilayers." },
+          { title: "Prokaryote vs. Eukaryote", simple: "Prokaryotes = NO nucleus (bacteria). Eukaryotes = HAVE nucleus + organelles.", official: "SB1a: Both share DNA, ribosomes, cytoplasm, and plasma membrane." }
+        ],
+        graph: {
+          type: "osmosis", title: "Osmosis: Cell Mass vs. Sugar Beaker", xAxis: "External Sugar (Low -> High)", yAxis: "% Change in Mass",
+          takeaway: "Water chases higher solute—crossing 0% reveals isotonic balance.",
+          quickCheck: { q: "If a cell gains +12% mass, what solution is it in?", a: "Hypotonic—water rushed into the cell." },
+          notes: [
+            { id: "hypo", label: "Gains Mass", x: 22, y: 26, cx: 95, cy: 60, title: "Hypotonic", detail: "Low outside sugar -> water moves IN." },
+            { id: "iso", label: "0% (Isotonic)", x: 48, y: 50, cx: 195, cy: 108, title: "Isotonic", detail: "Equal water in and out (0% change)." },
+            { id: "hyper", label: "Loses Mass", x: 77, y: 74, cx: 300, cy: 152, title: "Hypertonic", detail: "High outside sugar -> water pulled OUT." },
+            { id: "axes", label: "Axes", x: 12, y: 86, cx: 46, cy: 184, title: "Axes", detail: "X = beaker sugar, Y = cell swelling/shrinking." }
+          ]
+        },
+        flashcards: [
+          { front: "4 parts BOTH Prokaryotes and Eukaryotes share?", back: "DNA, Ribosomes, Cytoplasm, and Cell Membrane." },
+          { front: "Bond connecting two different water molecules?", back: "Hydrogen bond (d+ H to d- O)." },
+          { front: "Why does ice float?", back: "Hydrogen bonds form an open lattice less dense than liquid water." },
+          { front: "Hydrophobic macromolecule building membranes?", back: "Lipids (phospholipids)." },
+          { front: "Monomers of Carbs, Proteins, DNA?", back: "Monosaccharides, Amino acids, Nucleotides." },
+          { front: "Which two macromolecules contain Nitrogen?", back: "Proteins and Nucleic Acids." }
+        ],
+        quiz: [
+          { q: "A cell has DNA, ribosomes, and membrane, but NO nucleus. It is:", opts: ["Plant cell", "Animal cell", "Prokaryote (bacterium)", "Fungus"], correct: 2, exp: "Prokaryotes lack a nucleus and membrane-bound organelles." },
+          { q: "A cell in concentrated salt loses 18% mass. Why?", opts: ["Salt crushed wall", "Solution is hypertonic, so water left the cell", "Hypotonic", "H-bonds broke"], correct: 1, exp: "Water moves out toward higher solute." },
+          { q: "Oceans resist temperature swings better than land due to:", opts: ["Nonpolar bonds", "High specific heat from hydrogen bonding", "Low surface tension", "Lipids"], correct: 1, exp: "Hydrogen bonds absorb heat before temperature rises." },
+          { q: "Contains N and P and stores genetic code:", opts: ["Carbohydrate", "Lipid", "Nucleic Acid", "Starch"], correct: 2, exp: "Nucleic acids (DNA/RNA) contain C, H, O, N, P." },
+          { q: "Why does pond ice float and protect fish below?", opts: ["Stronger covalent bonds", "Expanded hydrogen-bond lattice is less dense", "Trapped O2", "Nonpolar"], correct: 1, exp: "Open lattice lowers density so ice floats." },
+          { q: "Quick race fuel vs. winter fat storage:", opts: ["Proteins then DNA", "Carbohydrates then Lipids", "Lipids then Carbs", "DNA then Proteins"], correct: 1, exp: "Carbs = fast fuel; Lipids = long-term storage." }
+        ]
+      },
+      {
+        id: "enzymes", code: "SB1", weight: "Part of Cells (~20% of EOC)", title: "Enzymes & Cell Transport", shortTitle: "Enzymes & Transport",
+        memoryAnchor: "Shape = Function! High heat denatures enzymes; Passive coasts downhill (0 ATP), Active pumps uphill (+ ATP).",
+        trapAlert: "Trap: Cold temperatures (5C) only SLOW enzymes down—they do NOT denature them!",
+        simpleOverview: "Enzymes speed reactions by fitting one substrate. Membranes move molecules passively (0 ATP) or actively (ATP pump).",
+        officialStandard: "GSE SB1a/d: Plasma membrane homeostasis (passive/active transport) and enzyme denaturation.",
+        mentalModels: [
+          { title: "Lower Activation Energy", simple: "Enzymes speed reactions without getting used up.", official: "SB1c/d: Catalysts lower activation energy at the active site." },
+          { title: "Heat Denatures Shape", simple: "Extreme heat or pH melts the 3D active site so substrates bounce off.", official: "SB1d: Thermal/pH extremes unfold active sites." },
+          { title: "Passive vs. Active", simple: "High -> Low = Passive (0 ATP). Low -> High = Active (+ ATP).", official: "SB1d: Gradient diffusion vs. ATP-driven pumping." }
+        ],
+        graph: {
+          type: "enzyme_bell", title: "Enzyme Rate vs. Temperature", xAxis: "Temperature (C)", yAxis: "Reaction Rate",
+          takeaway: "Peaks at optimal temp (~37C), then crashes when heat denatures the enzyme.",
+          quickCheck: { q: "If a 10C enzyme warms back to 37C, does it work again?", a: "Yes—cold didn't break its shape." },
+          notes: [
+            { id: "rise", label: "Cold Slope", x: 25, y: 56, cx: 112, cy: 130, title: "Slow -> Faster", detail: "Warming speeds molecular collisions." },
+            { id: "peak", label: "Peak (~37C)", x: 48, y: 19, cx: 195, cy: 44, title: "Optimal Peak", detail: "Maximum reaction speed." },
+            { id: "denature", label: "Denatured", x: 72, y: 58, cx: 268, cy: 132, title: "Melted Shape", detail: "Heat warps 3D shape; substrate bounces." },
+            { id: "zero", label: "Flat Zero", x: 86, y: 86, cx: 342, cy: 180, title: "0% Activity", detail: "Completely denatured enzyme." }
+          ]
+        },
+        flashcards: [
+          { front: "Does 5C cold denature enzymes?", back: "No—just slows them down. Heat/extreme pH denatures." },
+          { front: "Is an enzyme used up after a reaction?", back: "Never—it resets and works again." },
+          { front: "What does a Competitive Inhibitor do?", back: "Plugs the active site so the real substrate can't bind." },
+          { front: "Moving ions Low -> High: Passive or Active?", back: "Active Transport (requires ATP)." },
+          { front: "Simple vs. Facilitated Diffusion?", back: "Both passive (High -> Low, 0 ATP); facilitated uses a channel." },
+          { front: "Why do saltwater fish die in freshwater?", back: "Water floods in by osmosis (hypotonic) and bursts cells." }
+        ],
+        quiz: [
+          { q: "Enzyme peaks at pH 7 and hits zero at pH 2. Why?", opts: ["Became carb", "Active site denatured and changed shape", "No ATP", "Froze"], correct: 1, exp: "Extreme pH warps the 3D active site." },
+          { q: "O2 moves High -> Low into blood with 0 ATP:", opts: ["Active transport", "Endocytosis", "Simple passive diffusion", "Denaturation"], correct: 2, exp: "Small nonpolar O2 diffuses passively." },
+          { q: "Why does adding more substrate stop increasing rate?", opts: ["All active sites are saturated (full)", "Enzymes freeze", "Membranes burst", "Water turns lipid"], correct: 0, exp: "When every enzyme is busy, rate plateaus." },
+          { q: "Toxin plugs enzyme's active site. What happens?", opts: ["Rate rises", "Product formation drops", "Makes ATP", "Cell bursts"], correct: 1, exp: "Competitive inhibition blocks substrate binding." },
+          { q: "Glucose glides through a protein channel High -> Low (0 ATP):", opts: ["Active pump", "Facilitated diffusion", "Endocytosis", "Denaturation"], correct: 1, exp: "Channel-assisted High -> Low is facilitated diffusion." },
+          { q: "If ATP stops, which stops immediately?", opts: ["Osmosis", "Simple diffusion", "Active transport pumps", "Facilitated diffusion"], correct: 2, exp: "Only active transport needs ATP." }
+        ]
+      },
+      {
+        id: "energy", code: "SB1e", weight: "Part of Cells (~20% of EOC)", title: "Cellular Energy (Photo & Respiration)", shortTitle: "Cellular Energy",
+        memoryAnchor: "Chloroplasts make Sugar + O2 using Sunlight; Mitochondria burn Sugar + O2 to charge ATP (plants do BOTH 24/7!).",
+        trapAlert: "Trap: Plants do NOT stop respiration at night—they have mitochondria and make ATP 24 hours a day.",
+        simpleOverview: "Chloroplasts store sunlight in glucose. Mitochondria unpack glucose into usable ATP.",
+        officialStandard: "GSE SB1e: Roles of photosynthesis and cellular respiration in cycling matter and flowing energy.",
+        mentalModels: [
+          { title: "Endless Recycling Loop", simple: "Photosynthesis outputs (Glucose + O2) feed Mitochondria; CO2 + H2O return.", official: "SB1e: Matter cycles; energy flows Sun -> ATP -> heat." },
+          { title: "Plants Use Both", simple: "Plants build sugar in chloroplasts, then burn it in their own mitochondria.", official: "SB1a/e: Plant cells require both chloroplasts and mitochondria." },
+          { title: "Aerobic vs. Fermentation", simple: "With O2 = ~36 ATP. Without O2 = Fermentation = only 2 ATP.", official: "SB1e: Aerobic respiration vs. anaerobic fermentation." }
+        ],
+        graph: {
+          type: "light_saturation", title: "Photosynthesis vs. Light Intensity", xAxis: "Light Intensity (Dim -> Bright)", yAxis: "Photosynthesis Rate",
+          takeaway: "A flat plateau means another factor (like CO2) became the bottleneck.",
+          quickCheck: { q: "If you add extra CO2 at bright light, what happens to the plateau?", a: "It rises higher—CO2 is no longer limiting." },
+          notes: [
+            { id: "rising", label: "Light Slope", x: 25, y: 60, cx: 108, cy: 118, title: "Light Limiting", detail: "More light boosts photosynthesis rate." },
+            { id: "inflect", label: "Bend", x: 49, y: 33, cx: 192, cy: 66, title: "Near Capacity", detail: "Chloroplasts begin saturating." },
+            { id: "plateau", label: "Flat Plateau", x: 78, y: 26, cx: 300, cy: 60, title: "New Bottleneck", detail: "CO2 or enzyme speed now limits rate." },
+            { id: "origin", label: "Zero Light", x: 12, y: 86, cx: 48, cy: 182, title: "Darkness", detail: "No photosynthesis, respiration continues." }
+          ]
+        },
+        flashcards: [
+          { front: "Organelle making Glucose vs. ATP?", back: "Chloroplast makes Glucose; Mitochondrion makes ATP." },
+          { front: "Do plants respire at night?", back: "Yes—plants use mitochondria 24/7." },
+          { front: "More O2 bubbles from water plant means what sped up?", back: "Photosynthesis." },
+          { front: "No O2 in muscle cells leads to?", back: "Lactic acid fermentation (only 2 ATP)." },
+          { front: "Why does yeast make bread rise?", back: "Alcoholic fermentation releases CO2 bubbles." },
+          { front: "What happens when ATP becomes ADP?", back: "Energy is released for cell work." }
+        ],
+        quiz: [
+          { q: "Photosynthesis rises with light, then goes flat. Why?", opts: ["Out of sun", "Another factor like CO2 became limiting", "Mitochondria transformed", "O2 blocked light"], correct: 1, exp: "Flat plateau = another reactant maxed out." },
+          { q: "Snail and plant survive in a sealed lit jar because:", opts: ["Snail gives O2", "Plant gives O2 to snail; snail gives CO2 to plant", "No ATP", "Glass makes carbon"], correct: 1, exp: "Photosynthesis and respiration exchange CO2 & O2." },
+          { q: "Aerobic respiration vs. fermentation:", opts: ["Both need O2", "Aerobic makes far more ATP per glucose", "Fermentation in chloroplasts", "Only animals"], correct: 1, exp: "Aerobic makes ~36 ATP vs. 2 ATP." },
+          { q: "In darkness for 24h, a plant still performs:", opts: ["Photosynthesis", "Cellular respiration in mitochondria", "Water splitting", "Nothing"], correct: 1, exp: "Mitochondria keep making ATP in darkness." },
+          { q: "Snail in dark water turns CO2 indicator yellow because:", opts: ["Photosynthesizes", "Exhales CO2 from cellular respiration", "Absorbs O2", "Freezes"], correct: 1, exp: "Cellular respiration releases CO2." },
+          { q: "Why is ATP like a rechargeable battery?", opts: ["Stores DNA", "ATP -> ADP releases energy; respiration recharges ADP -> ATP", "Dissolves fat", "Reflects light"], correct: 1, exp: "Phosphate bonds cycle cellular energy." }
+        ]
+      },
+      {
+        id: "genetics", code: "SB2 & SB3", weight: "~24% of EOC (2nd Largest Section)", title: "DNA, Proteins, Meiosis & Inheritance", shortTitle: "DNA, Meiosis & Traits",
+        memoryAnchor: "DNA -> mRNA (U not T) -> Ribosome -> Protein; Mitosis = 2 identical 2n clones, Meiosis = Crossing Over -> 4 unique n gametes.",
+        trapAlert: "Trap: Body-cell mutations are NOT inherited—only GAMETE mutations pass to kids. Codominance = BOTH (spotted); Incomplete = blend (pink).",
+        simpleOverview: "mRNA copies DNA to build proteins. Mitosis clones body cells; Meiosis shuffles genes into sex cells.",
+        officialStandard: "GSE SB2 & SB3: Protein synthesis, mutations, meiosis crossing over, and Mendelian/non-Mendelian traits.",
+        mentalModels: [
+          { title: "DNA -> mRNA -> Protein", simple: "Transcription in nucleus (A pairs with U). Translation at Ribosome.", official: "SB2a: Complementary transcription and codon translation." },
+          { title: "Mitosis vs. Meiosis", simple: "Mitosis = 2 identical 2n clones. Meiosis = Crossing Over -> 4 unique n gametes.", official: "SB3a/c: Meiosis halves ploidy and adds variation." },
+          { title: "Inheritance Patterns", simple: "Dominant hides recessive. Incomplete = pink blend. Codominant = both show (spots).", official: "SB3b: Dominant, incomplete, codominant, and sex-linked models." }
+        ],
+        graph: {
+          type: "dna_division", title: "DNA Content Across Meiosis", xAxis: "Stage (G1 -> S -> Meiosis I -> II)", yAxis: "DNA per Cell",
+          takeaway: "DNA doubles once and halves TWICE—ending at half (haploid n).",
+          quickCheck: { q: "Where would Mitosis stop on this graph?", a: "At the middle 2n baseline—it only divides once." },
+          notes: [
+            { id: "g1", label: "Start (2n)", x: 17, y: 52, cx: 80, cy: 115, title: "Diploid Baseline", detail: "Normal 2n DNA before replication." },
+            { id: "s", label: "S-Phase", x: 37, y: 21, cx: 170, cy: 46, title: "DNA Doubles", detail: "Replication occurs once before Meiosis I." },
+            { id: "m1", label: "Meiosis I", x: 63, y: 52, cx: 260, cy: 115, title: "First Split", detail: "Homologous pairs separate after crossing over." },
+            { id: "m2", label: "Meiosis II (n)", x: 84, y: 78, cx: 345, cy: 162, title: "Haploid Gametes", detail: "4 unique sex cells with half DNA." }
+          ]
+        },
+        flashcards: [
+          { front: "In RNA, what pairs with Adenine (A)?", back: "Uracil (U) instead of Thymine (T)." },
+          { front: "Incomplete Dominance vs. Codominance?", back: "Incomplete = blend (Pink). Codominance = both show (Spotted)." },
+          { front: "What mixes DNA pieces during Meiosis I?", back: "Crossing over (Prophase I)." },
+          { front: "Are skin cell mutations passed to offspring?", back: "No—only gamete mutations are inherited." },
+          { front: "What is a Frameshift Mutation?", back: "Inserting/deleting 1 base shifts every 3-letter codon." },
+          { front: "Why do heart cells differ from eye cells?", back: "Gene expression turns different genes on and off." }
+        ],
+        quiz: [
+          { q: "Crossing red (RR) and white (WW) flowers makes ALL pink (RW):", opts: ["Complete dominance", "Incomplete dominance (blending)", "Codominance", "Sex-linked"], correct: 1, exp: "Blended intermediate = incomplete dominance." },
+          { q: "Deleting ONE base near the start shifts every amino acid after:", opts: ["Silent", "Frameshift mutation", "Crossing over", "Nondisjunction"], correct: 1, exp: "1-2 base insertion/deletion shifts codons." },
+          { q: "Why does a cut heal using Mitosis instead of Meiosis?", opts: ["Makes haploid", "Makes identical diploid clones to replace tissue", "Faster", "Mutates"], correct: 1, exp: "Repair requires exact 2n clones." },
+          { q: "DNA reads TAC-GGA. Matching mRNA is:", opts: ["ATG-CCT", "AUG-CCU", "UAC-GGA", "TUG-CCT"], correct: 1, exp: "A pairs with U in RNA -> AUG-CCU." },
+          { q: "A spotted cow shows BOTH black and white patches equally:", opts: ["Recessive", "Codominance", "Incomplete dominance", "Frameshift"], correct: 1, exp: "Both alleles expressed fully = codominance." },
+          { q: "How does Crossing Over help a species?", opts: ["Doubles DNA", "Shuffles alleles for genetically unique offspring", "Clones", "RNA->DNA"], correct: 1, exp: "Increases genetic variation." }
+        ]
+      },
+      {
+        id: "ecology", code: "SB5", weight: "~27% of EOC (LARGEST Section!)", title: "Ecology, Energy & Food Webs", shortTitle: "Ecology & Webs",
+        memoryAnchor: "Only 10% energy climbs each level (90% heat loss); removing a keystone predator crashes the entire food web.",
+        trapAlert: "Trap: Energy NEVER recycles (lost as heat); Matter (Carbon, Nitrogen, Water) ALWAYS recycles!",
+        simpleOverview: "Energy flows one way, losing 90% per step. Populations level off at Carrying Capacity (K).",
+        officialStandard: "GSE SB5 (a-e): Carrying capacity, matter cycling, 10% trophic transfer, succession, and keystone impacts.",
+        mentalModels: [
+          { title: "The 10% Rule", simple: "90% of energy leaves as heat per meal—so top predators are rare.", official: "SB5b: ~90% heat loss limits upper trophic biomass." },
+          { title: "Keystone Cascade", simple: "Removing a top predator lets prey overgraze and wipe out plants.", official: "SB5a/c: Keystone loss triggers trophic collapse." },
+          { title: "Carrying Capacity (K)", simple: "Limited food and space flatten population growth into an S-curve.", official: "SB5a: Density-dependent factors stabilize populations at K." }
+        ],
+        graph: {
+          type: "carrying_capacity", title: "Logistic Growth & Carrying Capacity (K)", xAxis: "Time", yAxis: "Population Size",
+          takeaway: "The flat top of the S-curve is Carrying Capacity (K), where births equal deaths.",
+          quickCheck: { q: "If a drought cuts water in half, what happens to K?", a: "K drops lower—the habitat supports fewer individuals." },
+          notes: [
+            { id: "exp", label: "Fast Growth", x: 34, y: 62, cx: 148, cy: 132, title: "Exponential Phase", detail: "Plenty of food -> rapid J-curve rise." },
+            { id: "limit", label: "Slowing", x: 52, y: 35, cx: 198, cy: 74, title: "Limiting Factors", detail: "Competition and crowding slow growth." },
+            { id: "kline", label: "Capacity (K)", x: 78, y: 23, cx: 305, cy: 55, title: "Carrying Capacity (K)", detail: "Max sustainable size; births = deaths." },
+            { id: "axes", label: "Axes", x: 12, y: 86, cx: 48, cy: 182, title: "Time vs. Size", detail: "Real populations can't grow forever." }
+          ]
+        },
+        flashcards: [
+          { front: "If plants hold 10,000 kcal, why do hawks get ~10 kcal?", back: "90% is lost as heat at every trophic step." },
+          { front: "Energy flow vs. Matter cycling?", back: "Energy flows 1-way; Matter recycles via decomposers." },
+          { front: "What happens if keystone sea otters are removed?", back: "Sea urchins overpopulate and wipe out the kelp forest." },
+          { front: "Primary vs. Secondary Succession?", back: "Primary = bare rock (no soil). Secondary = soil present." },
+          { front: "Who turns N2 gas into plant-usable fertilizer?", back: "Nitrogen-fixing bacteria." },
+          { front: "Why do invasive species spread so fast?", back: "No natural predators or diseases in the new ecosystem." }
+        ],
+        quiz: [
+          { q: "On an S-curve, deer stay near 400 for 15 years. 400 is:", opts: ["Extinction", "Carrying capacity (K)", "Primary succession", "10% loss"], correct: 1, exp: "Flat plateau = Carrying Capacity (K)." },
+          { q: "Why are eagles much rarer than grasshoppers?", opts: ["Meiosis", "90% energy is lost as heat at each level", "Eagles are producers", "Decomposers"], correct: 1, exp: "Only ~10% energy transfers upward." },
+          { q: "Forest fire leaves soil behind and grasses return:", opts: ["Primary succession", "Secondary succession", "Keystone collapse", "Speciation"], correct: 1, exp: "Intact soil = secondary succession." },
+          { q: "If nitrogen-fixing bacteria die out, what happens first?", opts: ["Plants lack usable nitrogen for proteins and DNA", "O2 vanishes", "Hawks become plants", "Sun stops"], correct: 0, exp: "Plants need bacteria to fix N2." },
+          { q: "Algae -> Minnows -> Trout -> Osprey. Highest mercury is in:", opts: ["Algae", "Minnows", "Trout", "Osprey (biomagnification)"], correct: 3, exp: "Toxins concentrate highest at top predators." },
+          { q: "Which is a DENSITY-DEPENDENT limiting factor?", opts: ["Hurricane", "Contagious disease or food competition", "Volcano", "Early frost"], correct: 1, exp: "Disease/competition intensify as density rises." }
+        ]
+      }
+    ];
+
+    const INIT_RABBITS = [
+      { id: 1, color: "white", pos: [-2.1, 0, -1.3], phase: 0.2, alive: true }, { id: 2, color: "white", pos: [-0.8, 0, 1.5], phase: 1.1, alive: true },
+      { id: 3, color: "white", pos: [0.9, 0, -1.7], phase: 2.4, alive: true }, { id: 4, color: "white", pos: [2.0, 0, 0.9], phase: 0.7, alive: true },
+      { id: 5, color: "white", pos: [-1.4, 0, 0.2], phase: 3.1, alive: true }, { id: 6, color: "white", pos: [0.3, 0, 0.3], phase: 1.8, alive: true },
+      { id: 7, color: "brown", pos: [-1.8, 0, 1.2], phase: 0.5, alive: true }, { id: 8, color: "brown", pos: [1.5, 0, -0.5], phase: 2.0, alive: true },
+      { id: 9, color: "brown", pos: [-0.3, 0, -1.9], phase: 2.9, alive: true }, { id: 10, color: "brown", pos: [1.1, 0, 1.8], phase: 1.4, alive: true },
+      { id: 11, color: "brown", pos: [-0.2, 0, 0.9], phase: 0.9, alive: true }, { id: 12, color: "brown", pos: [2.3, 0, -1.4], phase: 3.5, alive: true }
+    ];
+
+    const state = {
+      activeId: "evolution", mode: "simple", biome: "arctic", generation: 1, rabbits: JSON.parse(JSON.stringify(INIT_RABBITS)), predating: false, swoop: null,
+      chemMode: "water", waterState: "liquid", enzymeView: "enzyme", temp: 37, inhibitor: false, energyFocus: "cycle", daylight: true,
+      genMode: "synth", ecoTab: "pyramid", predatorRemoved: false, graphNoteId: null, showQuickAns: false,
+      cardIdx: 0, flipped: false, quizIdx: 0, quizSelected: null, quizScore: 0, mastered: {}, drawers: { models: true, graph: false, cards: false, quiz: false, coach: false }
+    };
+    try { const s = localStorage.getItem("ga_bio_eoc_mastered"); if (s) state.mastered = JSON.parse(s); } catch (e) {}
+    let threeCleanup = null;
+    function getDomain() { return DOMAINS.find((d) => d.id === state.activeId) || DOMAINS[0]; }
+    function saveMastery() { try { localStorage.setItem("ga_bio_eoc_mastered", JSON.stringify(state.mastered)); } catch (e) {} }
+    function toggleDrawer(name) {
+      state.drawers[name] = !state.drawers[name];
+      const box = document.getElementById("drawer-" + name), chev = document.getElementById("chev-" + name);
+      if (state.drawers[name]) { box.classList.remove("hidden"); chev.textContent = "Hide ▲"; } else { box.classList.add("hidden"); chev.textContent = "Open ▼"; }
+    }
+    function renderDropdown() { document.getElementById("domain-select").innerHTML = DOMAINS.map((d, i) => `<option value="${d.id}" ${d.id===state.activeId?"selected":""}>0${i+1}. ${d.shortTitle} (${d.code})</option>`).join(""); }
+    function renderMasteryBar() { const tot = DOMAINS.reduce((a, d) => a + d.quiz.length, 0), done = Object.keys(state.mastered).length; document.getElementById("mastery-bar").textContent = `${done}/${tot} mastered`; }
+    function setMode(m) {
+      state.mode = m;
+      document.getElementById("btn-mode-simple").className = m === "simple" ? "rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white" : "rounded-md px-2.5 py-1 text-[11px] font-medium text-slate-400 hover:text-white";
+      document.getElementById("btn-mode-official").className = m === "official" ? "rounded-md bg-white/10 px-2.5 py-1 text-[11px] font-medium text-white" : "rounded-md px-2.5 py-1 text-[11px] font-medium text-slate-400 hover:text-white";
+      renderHeroAndCards();
+    }
+    function selectDomain(id) { state.activeId = id; state.graphNoteId = null; state.showQuickAns = false; state.cardIdx = 0; state.flipped = false; state.quizIdx = 0; state.quizSelected = null; state.quizScore = 0; renderAll(); mountThreeScene(); }
+    function renderHeroAndCards() {
+      const d = getDomain();
+      document.getElementById("domain-hero").innerHTML = `<div><div class="flex flex-wrap items-center gap-2"><span class="font-mono text-[11px] text-slate-400">${d.code}</span><span class="rounded bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-slate-300">${d.weight}</span></div><h2 class="mt-1.5 text-2xl font-semibold tracking-tight text-white">${d.title}</h2><p class="mt-1.5 max-w-2xl text-sm text-slate-400">${state.mode==="simple"?d.simpleOverview:d.officialStandard}</p></div><div class="rounded-xl border border-white/[0.08] border-l-2 border-l-sky-400 bg-[#11131A] px-5 py-4"><div class="text-[11px] font-medium uppercase tracking-wider text-slate-400">One-Line Memory Anchor</div><p class="mt-1 text-sm font-medium text-white">"${d.memoryAnchor}"</p></div>`;
+      document.getElementById("mental-models").innerHTML = d.mentalModels.map((c, i) => `<div class="rounded-lg border border-white/[0.06] bg-[#0D0F14] p-4"><div class="font-mono text-[10px] text-slate-500">0${i+1}</div><h3 class="mt-1 text-sm font-medium text-white">${c.title}</h3><p class="mt-1.5 text-xs leading-relaxed text-slate-400">${state.mode==="simple"?c.simple:c.official}</p></div>`).join("");
+      document.getElementById("eoc-trap").innerHTML = `<div class="rounded-lg border border-white/[0.06] bg-[#161216] px-4 py-2.5 text-xs text-rose-200/90">${d.trapAlert}</div>`;
+    }
+    function nextGeneration() {
+      const surv = state.rabbits.filter((r) => r.alive); if (!surv.length) return;
+      state.generation++; const next = [];
+      for (let i = 1; i <= 12; i++) { const p = surv[(i-1)%surv.length], a = (i/12)*Math.PI*2 + Math.random()*0.4, rad = 0.7 + Math.random()*1.9; next.push({ id: i, color: p.color, pos: [Math.cos(a)*rad, 0, Math.sin(a)*rad], phase: Math.random()*3.5, alive: true }); }
+      state.rabbits = next; mountThreeScene(); renderHud();
+    }
+    function triggerPredation() {
+      if (state.predating) return;
+      const vuln = state.biome === "arctic" ? "brown" : "white", targets = state.rabbits.filter((r) => r.alive && r.color === vuln), pool = targets.length ? targets : state.rabbits.filter((r) => r.alive);
+      if (!pool.length) return;
+      const chosen = pool[Math.floor(Math.random()*pool.length)]; state.predating = true; state.swoop = { id: chosen.id, pos: chosen.pos }; renderHud();
+      setTimeout(() => { chosen.alive = false; state.swoop = null; state.predating = false; renderHud(); }, 750);
+    }
+    function resetRabbits() { state.generation = 1; state.rabbits = JSON.parse(JSON.stringify(INIT_RABBITS)); state.swoop = null; state.predating = false; mountThreeScene(); renderHud(); }
+    function renderHud() {
+      const hud = document.getElementById("scene-hud"), id = state.activeId, btn = (a) => a ? "rounded-md bg-white text-slate-950 px-2.5 py-1 text-xs font-medium" : "rounded-md px-2.5 py-1 text-xs text-slate-400 hover:bg-white/5 hover:text-white";
+      if (id === "evolution") {
+        const w = state.rabbits.filter((r) => r.alive && r.color === "white").length, b = state.rabbits.filter((r) => r.alive && r.color === "brown").length, tot = w + b, wp = tot ? Math.round((w/tot)*100) : 0;
+        hud.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><div class="flex items-center gap-1.5"><button onclick="state.biome='arctic';renderHud()" class="${btn(state.biome==='arctic')}">Snow</button><button onclick="state.biome='forest';renderHud()" class="${btn(state.biome==='forest')}">Dirt</button><span class="ml-2 font-mono text-xs text-slate-400">Gen ${state.generation} • White ${wp}% / Brown ${100-wp}%</span></div><div class="flex flex-wrap gap-2"><button onclick="triggerPredation()" ${state.predating||tot===0?'disabled':''} class="rounded-md bg-rose-500/90 px-3 py-1 text-xs font-medium text-white hover:bg-rose-500 disabled:opacity-40">${state.predating?'Diving...':'Hawk Predation'}</button><button onclick="nextGeneration()" ${tot===0?'disabled':''} class="rounded-md bg-white/10 px-3 py-1 text-xs font-medium text-white hover:bg-white/20">Reproduce</button><button onclick="resetRabbits()" class="rounded-md px-2.5 py-1 text-xs text-slate-400 hover:text-white">Reset</button></div></div>`;
+      } else if (id === "chemistry") {
+        const tabs = [["water","H2O"],["carb","Carb"],["lipid","Lipid"],["protein","Protein"],["dna","DNA"]];
+        hud.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><div class="flex flex-wrap gap-1">${tabs.map(([k,v]) => `<button onclick="state.chemMode='${k}';renderHud();mountThreeScene()" class="${btn(state.chemMode===k)}">${v}</button>`).join("")}</div>${state.chemMode==='water'?`<div class="flex gap-1"><button onclick="state.waterState='liquid';renderHud()" class="${btn(state.waterState==='liquid')}">Liquid</button><button onclick="state.waterState='ice';renderHud()" class="${btn(state.waterState==='ice')}">Ice Lattice</button></div>`:'<span class="text-xs text-slate-400">Drag to inspect 3D shape</span>'}</div>`;
+      } else if (id === "enzymes") {
+        const tabs = [["enzyme","Enzyme"],["passive","Passive (0 ATP)"],["active","Active (+ ATP)"]];
+        hud.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><div class="flex gap-1">${tabs.map(([k,v]) => `<button onclick="state.enzymeView='${k}';renderHud();mountThreeScene()" class="${btn(state.enzymeView===k)}">${v}</button>`).join("")}</div>${state.enzymeView==='enzyme'?`<div class="flex flex-wrap items-center gap-3"><input type="range" min="5" max="90" value="${state.temp}" oninput="updateTemp(this.value)" class="h-1.5 w-28 cursor-pointer accent-slate-200"/><span id="temp-val" class="font-mono text-xs text-slate-200">${state.temp}C</span><span id="temp-msg" class="text-xs text-slate-400">${state.inhibitor?'Blocked':state.temp>55?'Denatured':state.temp<15?'Cold (slow)':'Optimal'}</span><button onclick="state.inhibitor=!state.inhibitor;renderHud()" class="${btn(state.inhibitor)}">${state.inhibitor?'Remove Inhibitor':'Block Site'}</button></div>`:`<span class="text-xs text-slate-400">${state.enzymeView==='passive'?'High -> Low (0 ATP)':'Low -> High (+ ATP)'}</span>`}</div>`;
+      } else if (id === "energy") {
+        const tabs = [["cycle","Full Cycle"],["photo","Photosynthesis"],["resp","Respiration"]];
+        hud.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><div class="flex gap-1">${tabs.map(([k,v]) => `<button onclick="state.energyFocus='${k}';renderHud()" class="${btn(state.energyFocus===k)}">${v}</button>`).join("")}</div><button onclick="state.daylight=!state.daylight;renderHud()" class="${btn(!state.daylight)}">${state.daylight?'Daylight: ON':'Nighttime (Mitochondria still run)'}</button></div>`;
+      } else if (id === "genetics") {
+        const tabs = [["synth","DNA -> Protein"],["mitosis","Mitosis (2n)"],["meiosis","Meiosis (n)"]];
+        hud.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><div class="flex gap-1">${tabs.map(([k,v]) => `<button onclick="state.genMode='${k}';renderHud();mountThreeScene()" class="${btn(state.genMode===k)}">${v}</button>`).join("")}</div><span class="text-xs text-slate-400">${state.genMode==='synth'?'DNA -> mRNA -> Ribosome':state.genMode==='mitosis'?'2 Identical Clones':'Crossing Over -> 4 Unique Gametes'}</span></div>`;
+      } else if (id === "ecology") {
+        hud.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3"><div class="flex gap-1"><button onclick="state.ecoTab='pyramid';renderHud();mountThreeScene()" class="${btn(state.ecoTab==='pyramid')}">10% Pyramid</button><button onclick="state.ecoTab='web';renderHud();mountThreeScene()" class="${btn(state.ecoTab==='web')}">Food Web</button></div>${state.ecoTab==='web'?`<button onclick="state.predatorRemoved=!state.predatorRemoved;renderHud()" class="rounded-md px-3 py-1 text-xs font-medium ${state.predatorRemoved?'bg-emerald-500 text-slate-950':'bg-rose-500/90 text-white'}">${state.predatorRemoved?'Restore Sea Otter':'Remove Keystone Otter'}</button>`:'<span class="text-xs text-slate-400">10% energy up • 90% heat out</span>'}</div>`;
+      }
+    }
+    function updateTemp(v) { state.temp = Number(v); const val = document.getElementById("temp-val"), msg = document.getElementById("temp-msg"); if (val) val.textContent = state.temp + "C"; if (msg) msg.textContent = state.inhibitor ? "Blocked" : state.temp > 55 ? "Denatured (warped)" : state.temp < 15 ? "Cold (slow)" : "Optimal"; }
+    function renderGraph() {
+      const g = getDomain().graph; if (!state.graphNoteId) state.graphNoteId = g.notes[0].id;
+      const active = g.notes.find((n) => n.id === state.graphNoteId) || g.notes[0];
+      let svg = "";
+      if (g.type === "directional_selection") svg = `<path d="M 65 182 C 105 182, 115 55, 145 55 C 175 55, 185 182, 225 182" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="4 4"/><path d="M 185 182 C 225 182, 235 55, 268 55 C 300 55, 310 182, 355 182" fill="rgba(56,189,248,0.1)" stroke="#38bdf8" stroke-width="3"/>`;
+      else if (g.type === "osmosis") svg = `<line x1="46" y1="108" x2="376" y2="108" stroke="rgba(255,255,255,0.2)" stroke-dasharray="4 4"/><path d="M 62 48 C 125 65, 165 92, 195 108 C 235 128, 285 156, 358 168" fill="none" stroke="#38bdf8" stroke-width="3"/>`;
+      else if (g.type === "enzyme_bell") svg = `<path d="M 55 178 C 110 168, 155 44, 195 44 C 235 44, 260 155, 305 180 L 368 182" fill="rgba(168,85,247,0.1)" stroke="#a855f7" stroke-width="3"/>`;
+      else if (g.type === "light_saturation") svg = `<path d="M 48 182 C 95 130, 145 72, 210 62 L 368 60" fill="rgba(16,185,129,0.1)" stroke="#10b981" stroke-width="3"/>`;
+      else if (g.type === "dna_division") svg = `<polyline points="56,115 110,115 148,46 198,46 238,115 288,115 322,162 368,162" fill="none" stroke="#fb7185" stroke-width="3"/>`;
+      else svg = `<line x1="46" y1="54" x2="376" y2="54" stroke="#f59e0b" stroke-dasharray="4 4"/><path d="M 54 180 C 120 176, 155 112, 195 76 C 235 56, 285 55, 368 55" fill="rgba(245,158,11,0.1)" stroke="#f59e0b" stroke-width="3"/>`;
+      document.getElementById("graph-lab").innerHTML = `<div class="grid gap-6 lg:grid-cols-12"><div class="rounded-xl border border-white/[0.06] bg-[#0B0D12] p-3 lg:col-span-7"><div class="relative aspect-[400/220] w-full"><svg viewBox="0 0 400 220" class="h-full w-full"><line x1="46" y1="22" x2="46" y2="184" stroke="rgba(255,255,255,0.25)" stroke-width="1.5"/><line x1="46" y1="184" x2="376" y2="184" stroke="rgba(255,255,255,0.25)" stroke-width="1.5"/>${svg}<circle cx="${active.cx}" cy="${active.cy}" r="8" fill="rgba(255,255,255,0.15)" stroke="#fff" stroke-width="1.5"/></svg>${g.notes.map((n) => `<button onclick="state.graphNoteId='${n.id}';renderGraph()" style="left:${n.x}%;top:${n.y}%" class="absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border px-2 py-0.5 text-[10px] font-medium transition ${n.id===state.graphNoteId?'border-white bg-white text-slate-950':'border-white/15 bg-[#151822] text-slate-300 hover:border-white/40'}">${n.label}</button>`).join("")}</div><div class="mt-2 flex justify-between text-[11px] text-slate-500"><span>Y: ${g.yAxis}</span><span>X: ${g.xAxis}</span></div></div><div class="flex flex-col justify-between gap-3 lg:col-span-5"><div class="rounded-xl border border-white/[0.07] bg-[#0D0F14] p-4"><div class="text-xs font-medium text-slate-400">${active.title}</div><p class="mt-1 text-sm text-slate-200">${active.detail}</p></div><div class="rounded-xl border border-white/[0.07] bg-[#0D0F14] p-4 text-xs text-slate-300"><strong class="text-white">Rule:</strong> ${g.takeaway}</div><div class="rounded-xl border border-white/[0.07] bg-[#0D0F14] p-4 text-xs"><div class="flex items-center justify-between gap-2"><span class="text-slate-300">${g.quickCheck.q}</span><button onclick="state.showQuickAns=!state.showQuickAns;renderGraph()" class="shrink-0 rounded bg-white/10 px-2 py-1 text-[10px] text-white">${state.showQuickAns?'Hide':'Answer'}</button></div>${state.showQuickAns?`<p class="mt-2 text-emerald-300">${g.quickCheck.a}</p>`:''}</div></div></div>`;
+    }
+    function renderFlashcards() {
+      const d = getDomain(), c = d.flashcards[state.cardIdx] || d.flashcards[0];
+      document.getElementById("flashcards-box").innerHTML = `<div onclick="state.flipped=!state.flipped;renderFlashcards()" class="perspective-1200 relative h-44 w-full cursor-pointer select-none"><div class="preserve-3d relative h-full w-full transition-transform duration-500 ${state.flipped?"rotate-y-180":""}"><div class="backface-hidden absolute inset-0 flex flex-col justify-between rounded-xl border border-white/10 bg-[#0D0F14] p-5"><span class="text-[11px] text-slate-500">Card ${state.cardIdx+1} of ${d.flashcards.length} • Click or Space</span><p class="text-center text-base font-medium text-white">${c.front}</p><span class="text-center text-[11px] text-slate-500">Tap to flip</span></div><div class="backface-hidden rotate-y-180 absolute inset-0 flex flex-col justify-between rounded-xl border border-white/20 bg-[#151822] p-5"><span class="text-[11px] text-slate-400">Answer</span><p class="text-center text-sm text-slate-100">${c.back}</p><span class="text-center text-[11px] text-slate-500">Tap to flip back</span></div></div></div><div class="mt-4 flex items-center justify-between"><button onclick="state.flipped=false;state.cardIdx=(state.cardIdx-1+${d.flashcards.length})%${d.flashcards.length};renderFlashcards()" class="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5">Prev</button><button onclick="state.flipped=false;state.cardIdx=(state.cardIdx+1)%${d.flashcards.length};renderFlashcards()" class="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-slate-300 hover:bg-white/5">Next</button></div>`;
+    }
+    function renderQuiz() {
+      const qs = getDomain().quiz, cur = qs[state.quizIdx], ans = state.quizSelected !== null, ok = state.quizSelected === cur.correct;
+      document.getElementById("quiz-box").innerHTML = `<div class="mb-3 flex items-center justify-between text-xs text-slate-400"><span>Question ${state.quizIdx+1} of ${qs.length}</span><span>Score: ${state.quizScore}</span></div><p class="mb-4 text-sm font-medium text-white">${cur.q}</p><div class="space-y-2">${cur.opts.map((o, i) => { let st = "border-white/10 bg-[#0D0F14] text-slate-300 hover:border-white/25"; if (ans) st = i === cur.correct ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-200" : i === state.quizSelected ? "border-rose-500/50 bg-rose-500/10 text-rose-200" : "border-white/5 text-slate-500"; return `<button onclick="chooseQuiz(${i})" class="w-full rounded-lg border px-3.5 py-2.5 text-left text-xs transition ${st}">${o}</button>`; }).join("")}</div>${ans ? `<div class="mt-4 rounded-lg border border-white/10 bg-[#0D0F14] p-3 text-xs"><div class="font-medium ${ok?'text-emerald-300':'text-rose-300'}">${ok?'Correct':'Review:'}</div><p class="mt-1 text-slate-300">${cur.exp}</p><div class="mt-3 flex justify-end gap-2"><button onclick="state.quizIdx=0;state.quizSelected=null;state.quizScore=0;renderQuiz()" class="px-2.5 py-1 text-slate-400 hover:text-white">Restart</button><button onclick="state.quizSelected=null;state.quizIdx=(state.quizIdx+1)%${qs.length};renderQuiz()" class="rounded-md bg-white px-3 py-1 font-medium text-slate-950">${state.quizIdx+1===qs.length?'Q1':'Next'}</button></div></div>` : ''}`;
+    }
+    function chooseQuiz(idx) { if (state.quizSelected !== null) return; state.quizSelected = idx; if (idx === getDomain().quiz[state.quizIdx].correct) { state.quizScore++; state.mastered[state.activeId + "_" + state.quizIdx] = true; saveMastery(); renderMasteryBar(); } renderQuiz(); }
+
+    function getTimeMode() { const hr = new Date().getHours(); if (hr >= 22 || hr < 5) return { mode: "night", label: "Night Mode — Short lines + sleep consolidation" }; if (hr >= 5 && hr < 12) return { mode: "morning", label: "Morning Mode — 3-second test triggers" }; return { mode: "day", label: "Daytime Mode — Visuals & deep patterns" }; }
+    const KB = [
+      { keys: ["forgot","blank","amnesia","panic","help","calm","remember"], eli5: "Breathe slow. Multiple choice only needs recognition—not essay memorization.", smart: "Clues: Populations evolve, Shape = Function, 10% energy up, Water chases solute.", trap: "Avoid 'organism tried to evolve.'" },
+      { keys: ["virus","bacteria","prokaryote","eukaryote","living"], eli5: "Viruses are NOT alive—no cells, need a host! Bacteria (prokaryotes) ARE alive—no nucleus, just DNA, ribosomes & membrane.", smart: "SB4c/SB1a: Antibiotics kill living bacteria, never viruses.", trap: "Prokaryotes still have DNA & ribosomes!" },
+      { keys: ["evolution","natural selection","camo","rabbit","hawk","fitness"], eli5: "Babies are born with random differences. Camouflaged ones hide from predators and have babies.", smart: "SB6: Pre-existing variation + selection -> differential reproduction.", trap: "Variation happens randomly BEFORE selection." },
+      { keys: ["cladogram","ancestor","node","homologous","analogous","fossil"], eli5: "Close branches on a cladogram = close cousins. Matching DNA = closest family.", smart: "SB4b/SB6c: DNA homology is strongest evidence.", trap: "Same habitat does NOT mean closely related." },
+      { keys: ["water","polar","hydrogen","ice","float","cohesion","adhesion","heat"], eli5: "Water is a V-magnet (d- O, d+ H). Hydrogen bonds make ice float and hold heat.", smart: "SB1d: H-bonds cause cohesion, adhesion, high specific heat, and open-lattice ice.", trap: "Inside 1 water = covalent; between waters = hydrogen bond." },
+      { keys: ["macro","carb","lipid","protein","nucleic","dna","rna","monomer"], eli5: "Carbs = fast fuel, Lipids = storage/walls, Proteins = workers, DNA = code.", smart: "SB1c: Sugars->Carbs, Fatty acids->Lipids, Amino acids->Proteins, Nucleotides->DNA/RNA.", trap: "Lipids are hydrophobic; only Proteins & Nucleic Acids have N." },
+      { keys: ["enzyme","denature","heat","ph","inhibitor","substrate"], eli5: "Enzymes fit one substrate like a lock. High heat melts the lock.", smart: "SB1c/d: Catalysts lower activation energy; extreme heat/pH denatures active site.", trap: "Cold only slows enzymes—it does NOT denature." },
+      { keys: ["transport","passive","active","osmosis","hypo","hyper","isotonic"], eli5: "Passive = downhill (0 ATP). Active = uphill (+ ATP). Water chases salt/sugar.", smart: "SB1d: Hypotonic swells; Hypertonic shrinks; Isotonic = 0% change.", trap: "Water moves in osmosis, not sugar across membrane." },
+      { keys: ["photo","chloro","respir","mito","atp","ferment","night"], eli5: "Chloroplasts bake sugar+O2; Mitochondria burn sugar+O2 into ATP.", smart: "SB1e: Plants do BOTH photosynthesis and respiration 24/7.", trap: "Plants still respire at night!" },
+      { keys: ["transcription","translation","mrna","ribosome","mutation","frameshift","mitosis","meiosis","crossing","punnett","codominance","incomplete"], eli5: "mRNA copies DNA (U not T) to Ribosome. Mitosis = 2 clones; Meiosis = 4 unique gametes. Incomplete = pink blend; Codominant = spotted.", smart: "SB2/3: Crossing over shuffles DNA; frameshifts shift every 3-letter codon.", trap: "Only gamete mutations pass to kids." },
+      { keys: ["ecology","10%","pyramid","keystone","carrying","succession","nitrogen"], eli5: "10% energy goes up (90% heat). S-curve flat top = Carrying Capacity (K).", smart: "SB5: Energy flows 1-way; Matter recycles; Primary succession starts on bare rock.", trap: "Weather = density-independent; disease = density-dependent." }
+    ];
+    let geminiApiKey = ""; try { geminiApiKey = localStorage.getItem("ga_bio_gemini_key") || ""; } catch (e) {}
+    function renderCoach() {
+      const tm = getTimeMode(); document.getElementById("time-subtitle").textContent = tm.label;
+      document.getElementById("coach-box").innerHTML = `<div class="mb-3 flex flex-wrap items-center justify-between gap-2"><div class="flex flex-wrap gap-1.5"><button onclick="showPanicSheet()" class="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-200 hover:bg-white/10">6-Line Cheat Sheet</button><button onclick="askQuick('Explain this domain like I am 5')" class="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-white/10">Explain Simply</button><button onclick="askQuick('I blanked out, help me')" class="rounded-md border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-white/10">Calm Reset</button></div><button onclick="document.getElementById('api-box').classList.toggle('hidden')" class="text-[11px] text-slate-400 hover:text-white">Optional Gemini Key</button></div><div id="api-box" class="mb-3 hidden flex gap-2"><input id="gem-key" type="password" placeholder="Gemini API key..." class="flex-1 rounded-lg border border-white/10 bg-[#090A0F] px-3 py-1.5 text-xs text-white outline-none"/><button onclick="geminiApiKey=document.getElementById('gem-key').value.trim();try{localStorage.setItem('ga_bio_gemini_key',geminiApiKey)}catch(e){};document.getElementById('api-box').classList.add('hidden')" class="rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-slate-950">Save</button></div><div id="ai-log" class="mb-3 h-48 space-y-2 overflow-y-auto rounded-lg border border-white/[0.06] bg-[#090A0F] p-3 text-xs text-slate-300"><div><strong class="text-white">Coach:</strong> ${tm.label}. Ask any basic or tricky question below.</div></div><div class="flex gap-2"><input id="ai-in" type="text" onkeydown="if(event.key==='Enter')sendAiChat()" placeholder="Ask anything..." class="flex-1 rounded-lg border border-white/10 bg-[#090A0F] px-3 py-2 text-xs text-white outline-none focus:border-white/30"/><button onclick="sendAiChat()" class="rounded-lg bg-white px-4 py-2 text-xs font-medium text-slate-950 hover:bg-slate-200">Ask</button></div>`;
+    }
+    function addMsg(who, msg) { const log = document.getElementById("ai-log"), d = document.createElement("div"); d.innerHTML = `<strong class="text-white">${who}:</strong> ${msg}`; log.appendChild(d); log.scrollTop = log.scrollHeight; }
+    function showPanicSheet() { addMsg("6-Line Cheat Sheet", "<br>1. Evolution/Viruses: Populations evolve; Viruses are NON-LIVING (need host).<br>2. Water/Macros: H-bonds float ice; Carbs=fuel, Lipids=walls, Proteins=work, DNA=code.<br>3. Enzymes/Osmosis: Heat denatures; Water chases salt/sugar.<br>4. Energy: Chloroplasts->Sugar; Mitochondria->ATP (plants do both 24/7).<br>5. Genetics: mRNA uses U; Meiosis crosses over into 4 unique gametes.<br>6. Ecology (27% of EOC!): 10% energy climbs; S-curve plateau = Carrying Capacity (K)."); }
+    function askQuick(t) { document.getElementById("ai-in").value = t; sendAiChat(); }
+    async function sendAiChat() {
+      const inp = document.getElementById("ai-in"), q = inp.value.trim(); if (!q) return; inp.value = ""; addMsg("You", q);
+      if (!geminiApiKey) {
+        const s = q.toLowerCase(), d = getDomain(), tm = getTimeMode(); let best = null, sc = 0;
+        KB.forEach((it) => { let c = 0; it.keys.forEach((k) => { if (s.includes(k)) c += k.length; }); if (c > sc) { sc = c; best = it; } });
+        if (!best) return addMsg("Coach", `${d.shortTitle}: "${d.memoryAnchor}"`);
+        const msg = (tm.mode === "night" || s.includes("5") || s.includes("simple")) ? `${best.eli5} (${best.trap})` : `${best.eli5} ${best.smart} (${best.trap})`;
+        return setTimeout(() => addMsg("Coach", msg), 120);
+      }
+      try {
+        const d = getDomain(), res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiApiKey)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ parts: [{ text: `Gentle GA Biology EOC tutor (${d.title}). Max 3 short sentences, zero math: ${q}` }] }] }) });
+        const data = await res.json(); addMsg("Gemini", data?.candidates?.[0]?.content?.parts?.[0]?.text || d.memoryAnchor);
+      } catch (e) { addMsg("Coach", getDomain().memoryAnchor); }
+    }
+
+    // --- 4 CUSTOM GLSL SHADERS ---
+    function makeFresnelMat(coreHex, rimHex, alpha = 0.4, power = 2.3) {
+      return new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: { uCore: { value: new THREE.Color(coreHex) }, uRim: { value: new THREE.Color(rimHex) }, uAlpha: { value: alpha }, uPow: { value: power }, uTime: { value: 0 } },
+        vertexShader: `varying vec3 vN; varying vec3 vV; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+        fragmentShader: `uniform vec3 uCore; uniform vec3 uRim; uniform float uAlpha; uniform float uPow; uniform float uTime; varying vec3 vN; varying vec3 vV; void main(){ float f=pow(1.0-clamp(abs(dot(normalize(vN),normalize(vV))),0.0,1.0),uPow); float p=0.92+0.08*sin(uTime*2.5); gl_FragColor=vec4(mix(uCore,uRim*1.3,f)*p, clamp(uAlpha*0.4+f*0.85,0.0,0.95)); }`
+      });
+    }
+    function makeThermalProteinMat() {
+      return new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uWarp: { value: 0 }, uJitter: { value: 0.02 } },
+        vertexShader: `uniform float uTime; uniform float uWarp; uniform float uJitter; varying vec3 vN; varying vec3 vV; varying float vH; void main(){ vec3 p=position; float n=sin(p.x*5.0+uTime*7.0)*cos(p.y*5.0-uTime*6.0)*sin(p.z*5.0+uTime*5.0); p+=normal*(n*(uJitter+uWarp*0.24)); p.x+=sin(p.y*3.0+uTime*4.0)*uWarp*0.2; vec4 mv=modelViewMatrix*vec4(p,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); vH=uWarp; gl_Position=projectionMatrix*mv; }`,
+        fragmentShader: `varying vec3 vN; varying vec3 vV; varying float vH; void main(){ vec3 N=normalize(vN),V=normalize(vV); float d=max(dot(N,normalize(vec3(0.5,0.8,0.6))),0.18); float f=pow(1.0-max(dot(N,V),0.0),2.5); vec3 base=mix(vec3(0.52,0.22,0.86),vec3(0.95,0.16,0.34),vH); gl_FragColor=vec4(base*d+mix(vec3(0.75,0.55,1.0),vec3(1.0,0.45,0.25),vH)*f*0.85,1.0); }`
+      });
+    }
+    function makeTerrainMat() {
+      return new THREE.ShaderMaterial({
+        uniforms: { uBiome: { value: 0 }, uTime: { value: 0 } },
+        vertexShader: `varying vec3 vN; varying vec3 vP; void main(){ vP=position; vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `uniform float uBiome; uniform float uTime; varying vec3 vN; varying vec3 vP; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} void main(){ float g=h(floor(vP.xz*26.0)); float n=0.5+0.5*sin(vP.x*1.8)*cos(vP.z*1.6); vec3 sn=mix(vec3(0.78,0.86,0.94),vec3(0.95,0.98,1.0),n)+vec3(0.22)*step(0.96,g)*(0.5+0.5*sin(uTime*3.0+g*20.0)); vec3 dr=mix(vec3(0.24,0.15,0.09),vec3(0.39,0.26,0.15),n*0.7+g*0.3); vec3 col=mix(sn,dr,uBiome)*max(dot(normalize(vN),normalize(vec3(0.4,0.85,0.45))),0.35); gl_FragColor=vec4(col*mix(0.65,1.0,smoothstep(4.6,3.6,length(vP.xz))),1.0); }`
+      });
+    }
+    function makeRayMat(hex) {
+      return new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: { uTime: { value: 0 }, uCol: { value: new THREE.Color(hex) } },
+        vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+        fragmentShader: `uniform float uTime; uniform vec3 uCol; varying vec2 vU; void main(){ float w=0.5+0.5*sin(vU.y*18.0-uTime*5.5); float f=sin(vU.y*3.14159)*(1.0-abs(vU.x-0.5)*2.0); gl_FragColor=vec4(uCol*1.4,f*(0.2+0.45*w)); }`
+      });
+    }
+
+    function mountThreeScene() {
+      if (typeof THREE === "undefined") {
+        document.getElementById("err-banner").textContent = "Three.js did not load (check internet connection).";
+        document.getElementById("err-banner").classList.remove("hidden"); return;
+      }
+      if (threeCleanup) { threeCleanup(); threeCleanup = null; }
+      const c = document.getElementById("three-container");
+      const scene = new THREE.Scene(); scene.background = new THREE.Color("#090B10"); scene.fog = new THREE.FogExp2("#090B10", 0.03);
+      const cam = new THREE.PerspectiveCamera(42, c.clientWidth / c.clientHeight, 0.1, 100); cam.position.set(0, 2.2, 6.5);
+      const ren = new THREE.WebGLRenderer({ antialias: true });
+      ren.setPixelRatio(Math.min(window.devicePixelRatio, 2)); ren.setSize(c.clientWidth, c.clientHeight);
+      ren.toneMapping = THREE.ACESFilmicToneMapping; ren.toneMappingExposure = 1.08; ren.shadowMap.enabled = true;
+      c.innerHTML = ""; c.appendChild(ren.domElement);
+      const ctrl = new THREE.OrbitControls(cam, ren.domElement); ctrl.enableDamping = true; ctrl.dampingFactor = 0.06; ctrl.minDistance = 3; ctrl.maxDistance = 11;
+      scene.add(new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.72));
+      const key = new THREE.DirectionalLight(0xffffff, 1.3); key.position.set(4.5, 8, 5); key.castShadow = true; scene.add(key);
+      const rim = new THREE.DirectionalLight(0x38bdf8, 0.45); rim.position.set(-5, 3, -5); scene.add(rim);
+
+      let update = () => {}; const id = state.activeId;
+      if (id === "evolution") {
+        const tGeo = new THREE.CircleGeometry(4.6, 56); tGeo.rotateX(-Math.PI/2); const pa = tGeo.attributes.position;
+        for (let i=0;i<pa.count;i++){ const x=pa.getX(i), z=pa.getZ(i); pa.setY(i, Math.sin(x*0.9)*Math.cos(z*0.85)*0.18*Math.min(1,Math.hypot(x,z)/2.2)); }
+        tGeo.computeVertexNormals(); const tMat = makeTerrainMat(); scene.add(new THREE.Mesh(tGeo, tMat));
+        const treeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+        [[-3.1,-2],[3.1,2],[-2.9,2.3],[2.8,-2.4]].forEach(([x,z])=>{ const tr=new THREE.Group(); tr.position.set(x,0,z); const tk=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.11,0.6,8),new THREE.MeshStandardMaterial({color:0x452b18})); tk.position.y=0.3; const cn=new THREE.Mesh(new THREE.ConeGeometry(0.45,1.1,9),treeMat); cn.position.y=0.9; tr.add(tk,cn); scene.add(tr); });
+        const sCnt=80, sPos=new Float32Array(sCnt*3); for(let i=0;i<sCnt;i++){sPos[i*3]=(Math.random()-0.5)*8.5;sPos[i*3+1]=Math.random()*3.8;sPos[i*3+2]=(Math.random()-0.5)*8.5;}
+        const sGeo=new THREE.BufferGeometry(); sGeo.setAttribute("position",new THREE.BufferAttribute(sPos,3)); const sMat=new THREE.PointsMaterial({color:0xffffff,size:0.045,transparent:true,opacity:0.65}); scene.add(new THREE.Points(sGeo,sMat));
+        const rm = {};
+        state.rabbits.forEach((r) => {
+          const g = new THREE.Group(), hY = Math.sin(r.pos[0]*0.9)*Math.cos(r.pos[2]*0.85)*0.18*Math.min(1,Math.hypot(r.pos[0],r.pos[2])/2.2); g.position.set(r.pos[0], hY, r.pos[2]);
+          const fur = r.color === "white" ? 0xf8fafc : 0x6b4423, bm = new THREE.MeshStandardMaterial({ color: fur, roughness: 0.58 });
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.23,16,16), bm); b.scale.set(1.22,0.88,0.92); b.position.y=0.21; b.castShadow=true;
+          const h = new THREE.Mesh(new THREE.SphereGeometry(0.145,14,14), bm); h.position.set(0.21,0.36,0);
+          const e1 = new THREE.Mesh(new THREE.CapsuleGeometry(0.032,0.17,6,10), new THREE.MeshStandardMaterial({color:r.color==="white"?0xfda4af:0x8c5b32})); e1.position.set(0.19,0.56,0.06); e1.rotation.set(0.15,0,-0.2);
+          const e2 = e1.clone(); e2.position.z=-0.06; e2.rotation.x=-0.15;
+          const sh = new THREE.Mesh(new THREE.CircleGeometry(0.25,14), new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.24})); sh.rotation.x=-Math.PI/2; sh.position.y=0.02;
+          g.add(b,h,e1,e2,sh); scene.add(g); rm[r.id] = { g, bm, sh, baseY: hY, fur };
+        });
+        const hk = new THREE.Group(); hk.position.set(0,2.8,0);
+        const hb = new THREE.Mesh(new THREE.ConeGeometry(0.16,0.72,10), new THREE.MeshStandardMaterial({color:0x3b2618})); hb.rotation.x=Math.PI/2;
+        const wL = new THREE.Mesh(new THREE.BoxGeometry(0.85,0.035,0.28), new THREE.MeshStandardMaterial({color:0x523724})); wL.position.x=-0.42; const wR=wL.clone(); wR.position.x=0.42;
+        hk.add(hb,wL,wR); scene.add(hk);
+        update = (t) => {
+          const dirt = state.biome === "forest"; tMat.uniforms.uBiome.value = THREE.MathUtils.lerp(tMat.uniforms.uBiome.value, dirt?1:0, 0.08); tMat.uniforms.uTime.value = t;
+          treeMat.color.setHex(dirt?0x166534:0xe2e8f0); sMat.opacity = dirt?0.15:0.65;
+          const sp = sGeo.attributes.position; for(let i=0;i<sCnt;i++){ let yy=sp.getY(i)-(dirt?0.004:0.014); if(yy<0.05)yy=3.8; sp.setY(i,yy); } sp.needsUpdate=true;
+          state.rabbits.forEach((r) => { const x=rm[r.id]; x.bm.color.setHex(state.swoop&&state.swoop.id===r.id?0xef4444:x.fur); if(r.alive){ const hop=Math.abs(Math.sin(t*3.5+r.phase))*0.25; x.g.position.y=x.baseY+hop; x.g.scale.set(1-hop*0.22,1+hop*0.32,1-hop*0.22); x.sh.position.y=-hop+0.02; x.sh.scale.setScalar(1-hop*0.6); } else x.g.scale.lerp(new THREE.Vector3(0.001,0.001,0.001),0.18); });
+          wL.rotation.z = Math.sin(t*13)*0.36; wR.rotation.z = -Math.sin(t*13)*0.36;
+          if(state.swoop){ const p=state.swoop.pos; hk.position.lerp(new THREE.Vector3(p[0],0.85,p[2]),0.16); hk.lookAt(p[0],0.2,p[2]); }
+          else { hk.position.lerp(new THREE.Vector3(Math.cos(t*0.85)*2.9,2.8+Math.sin(t*1.8)*0.18,Math.sin(t*0.85)*2.9),0.06); hk.lookAt(Math.cos(t*0.85+0.3)*2.9,2.8,Math.sin(t*0.85+0.3)*2.9); hk.rotateZ(0.28); }
+        };
+      } else if (id === "chemistry") {
+        const root = new THREE.Group(); scene.add(root);
+        if (state.chemMode === "water") {
+          const ws=[], tl=[[0,0.85,0],[1.85,-0.6,-0.35],[-1.85,-0.6,0.35],[0,-1.65,0.1]], ti=[[0,1.25,0],[2.15,-0.1,-0.4],[-2.15,-0.1,0.4],[0,-1.45,0]];
+          const oC=makeFresnelMat(0xef4444,0xfca5a5,0.25,2.2), hC=makeFresnelMat(0x38bdf8,0xbae6fd,0.22,2.2);
+          for(let i=0;i<4;i++){
+            const g=new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.36,20,20),new THREE.MeshPhysicalMaterial({color:0xdc2626,roughness:0.2,clearcoat:0.8})), new THREE.Mesh(new THREE.SphereGeometry(0.54,20,20),oC));
+            [1,-1].forEach((s)=>{ const ang=52.25*Math.PI/180, hx=Math.sin(ang)*0.78*s, hy=-Math.cos(ang)*0.78; const b=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.75,10),new THREE.MeshStandardMaterial({color:0x94a3b8})); b.position.set(hx*0.5,hy*0.5,0); b.rotation.z=ang*s; const h=new THREE.Mesh(new THREE.SphereGeometry(0.21,16,16),new THREE.MeshPhysicalMaterial({color:0xf8fafc,clearcoat:0.9})); h.position.set(hx,hy,0); const hc=new THREE.Mesh(new THREE.SphereGeometry(0.33,14,14),hC); hc.position.copy(h.position); g.add(b,h,hc); });
+            root.add(g); ws.push(g);
+          }
+          const ps=[0,1,2].map(()=>{const s=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,10),new THREE.MeshBasicMaterial({color:0x38bdf8})); root.add(s); return s;});
+          update = (t) => { oC.uniforms.uTime.value=t; hC.uniforms.uTime.value=t; const ice=state.waterState==="ice"; root.rotation.y=Math.sin(t*0.35)*0.45; ws.forEach((w,i)=>{const a=ice?ti[i]:tl[i]; w.position.lerp(new THREE.Vector3(a[0],a[1],0),0.08); w.rotation.z=THREE.MathUtils.lerp(w.rotation.z,a[2],0.08);}); const u=(t*0.9)%1; ps[0].position.lerpVectors(ws[0].position,ws[1].position,u); ps[1].position.lerpVectors(ws[0].position,ws[2].position,u); ps[2].position.lerpVectors(ws[1].position,ws[3].position,u); };
+        } else if (state.chemMode === "carb") {
+          [-1.55,0,1.55].forEach((x,i)=>{ const r=new THREE.Mesh(new THREE.TorusGeometry(0.56,0.095,14,6),new THREE.MeshPhysicalMaterial({color:0xf59e0b,clearcoat:0.7})); r.position.set(x,i%2?0.08:-0.08,0); r.rotation.x=0.5; root.add(r); });
+          update = (t) => { root.rotation.y = t*0.45; };
+        } else if (state.chemMode === "lipid") {
+          const hd=new THREE.Mesh(new THREE.BoxGeometry(1.75,0.38,0.42),new THREE.MeshPhysicalMaterial({color:0x38bdf8,clearcoat:0.8})); hd.position.y=1; root.add(hd);
+          [-0.55,0,0.55].forEach((x,idx)=>{ const pts=idx===2?[new THREE.Vector3(x,0.8,0),new THREE.Vector3(x,0.1,0),new THREE.Vector3(x+0.42,-0.5,0.1),new THREE.Vector3(x+0.75,-1.05,0)]:[new THREE.Vector3(x,0.8,0),new THREE.Vector3(x,0.1,0),new THREE.Vector3(x,-1.1,0)]; root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),20,0.11,10,false),new THREE.MeshStandardMaterial({color:0xeab308}))); });
+          update = (t) => { root.rotation.y = t*0.4; };
+        } else if (state.chemMode === "protein") {
+          const pts=[]; for(let i=0;i<30;i++){const u=i*0.42; pts.push(new THREE.Vector3(Math.sin(u)*0.95,(i-14.5)*0.1,Math.cos(u*1.25)*0.95));}
+          root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),72,0.13,12,false),new THREE.MeshPhysicalMaterial({color:0x9333ea,clearcoat:0.7})));
+          update = (t) => { root.rotation.y = t*0.48; };
+        } else {
+          const pA=[],pB=[]; for(let i=0;i<=28;i++){const a=i*0.26,y=(i-14)*0.12; pA.push(new THREE.Vector3(Math.cos(a)*0.72,y,Math.sin(a)*0.72)); pB.push(new THREE.Vector3(-Math.cos(a)*0.72,y,-Math.sin(a)*0.72));}
+          const bm=new THREE.MeshPhysicalMaterial({color:0x38bdf8,clearcoat:0.6}); root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pA),60,0.08,10,false),bm), new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pB),60,0.08,10,false),bm));
+          for(let i=2;i<27;i+=2){const a=i*0.26,y=(i-14)*0.12, r=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,1.4,8),new THREE.MeshStandardMaterial({color:i%4?0x10b981:0xf43f5e})); r.position.y=y; r.rotation.set(0,-a,Math.PI/2); root.add(r);}
+          update = (t) => { root.rotation.y = t*0.45; };
+        }
+      } else if (id === "enzymes") {
+        if (state.enzymeView === "enzyme") {
+          const eg=new THREE.Group(); eg.position.x=-0.8; const tMat=makeThermalProteinMat();
+          eg.add(new THREE.Mesh(new THREE.SphereGeometry(0.92,28,28),tMat));
+          const tj=new THREE.Mesh(new THREE.CapsuleGeometry(0.36,0.62,10,16),tMat); tj.position.set(0.45,0.55,0);
+          const bj=new THREE.Mesh(new THREE.CapsuleGeometry(0.36,0.62,10,16),tMat); bj.position.set(0.45,-0.55,0); eg.add(tj,bj); scene.add(eg);
+          const flash=new THREE.Mesh(new THREE.SphereGeometry(0.75,18,18),makeFresnelMat(0xfbbf24,0xfef08a,0.5,1.8)); flash.position.set(0.1,0,0); scene.add(flash);
+          const inh=new THREE.Mesh(new THREE.BoxGeometry(0.52,0.52,0.52),new THREE.MeshPhysicalMaterial({color:0xf59e0b,clearcoat:0.7})); scene.add(inh);
+          const sub=new THREE.Mesh(new THREE.DodecahedronGeometry(0.4,0),new THREE.MeshPhysicalMaterial({color:0x10b981,clearcoat:0.8}));
+          const p1=new THREE.Mesh(new THREE.SphereGeometry(0.22,14,14),new THREE.MeshPhysicalMaterial({color:0x22d3ee,emissive:0x0891b2,emissiveIntensity:0.4}));
+          const p2=new THREE.Mesh(new THREE.OctahedronGeometry(0.24,0),new THREE.MeshPhysicalMaterial({color:0xa3e635,emissive:0x65a30d,emissiveIntensity:0.4})); scene.add(sub,p1,p2);
+          update = (t) => {
+            const den=state.temp>55, blk=state.inhibitor, st=t*(state.temp<15?0.45:den?1.7:1.1), warp=den?Math.min((state.temp-55)/35,1):0;
+            tMat.uniforms.uTime.value=st; tMat.uniforms.uWarp.value=THREE.MathUtils.lerp(tMat.uniforms.uWarp.value,warp,0.1); tMat.uniforms.uJitter.value=state.temp>42?0.05:0.015;
+            inh.visible=blk; tj.rotation.z=THREE.MathUtils.lerp(tj.rotation.z,warp*0.85,0.08); bj.rotation.z=THREE.MathUtils.lerp(bj.rotation.z,-warp*0.7,0.08);
+            const cy=(st*0.5)%2;
+            if(!den&&!blk){ if(cy<0.85){sub.visible=true;p1.visible=false;p2.visible=false;flash.visible=false;sub.position.set(THREE.MathUtils.lerp(2.7,0.08,cy/0.85),0,0);} else if(cy<1.12){sub.visible=true;p1.visible=false;p2.visible=false;flash.visible=true;flash.material.uniforms.uTime.value=t;sub.position.set(0.08,0,0);eg.scale.setScalar(1.05);} else{sub.visible=false;p1.visible=true;p2.visible=true;flash.visible=false;eg.scale.lerp(new THREE.Vector3(1,1,1),0.15);const u=(cy-1.12)/0.88;p1.position.set(0.2+u*2.5,u*0.85,0);p2.position.set(0.2+u*2.5,-u*0.85,0);} }
+            else{ sub.visible=true;p1.visible=false;p2.visible=false;flash.visible=false; if(cy<0.8)sub.position.set(THREE.MathUtils.lerp(2.7,0.68,cy/0.8),0,0); else{const b=(cy-0.8)/1.2;sub.position.set(0.68+b*2.1,Math.sin(b*Math.PI)*1.35,b*0.5);} }
+            sub.rotation.z=st*0.7;
+          };
+        } else {
+          const heads=[]; [-2.1,-1.55,-1,1,1.55,2.1].forEach((x)=>[-0.55,0,0.55].forEach((z)=>[1,-1].forEach((s)=>{ const h=new THREE.Mesh(new THREE.SphereGeometry(0.18,12,12),new THREE.MeshPhysicalMaterial({color:0x38bdf8,clearcoat:0.7})); h.position.set(x,0.62*s,z); scene.add(h); heads.push({h,y0:0.62*s,x,z}); scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x,0.5*s,z),new THREE.Vector3(x+(s>0?0.06:-0.06),0.25*s,z),new THREE.Vector3(x,0.06*s,z)]),10,0.038,6,false),new THREE.MeshStandardMaterial({color:0xfacc15}))); })));
+          scene.add(new THREE.Mesh(new THREE.CylinderGeometry(0.62,0.62,1.55,20,1,true),makeFresnelMat(0x7e22ce,0xc084fc,0.45,2.0)));
+          const pas=state.enzymeView==="passive", ps=[0,1,2,3,4].map(()=>{const p=new THREE.Mesh(new THREE.SphereGeometry(0.15,12,12),new THREE.MeshPhysicalMaterial({color:pas?0x10b981:0xf43f5e,emissive:pas?0x059669:0xe11d48,emissiveIntensity:0.45})); scene.add(p); return p;});
+          let atp=null; if(!pas){atp=new THREE.Mesh(new THREE.OctahedronGeometry(0.28,0),new THREE.MeshStandardMaterial({color:0xfbbf24,emissive:0xf59e0b,emissiveIntensity:1.2})); atp.position.set(1.05,-0.85,0.35); scene.add(atp);}
+          update = (t) => { heads.forEach((o)=>{o.h.position.y=o.y0+Math.sin(t*2.4+o.x+o.z)*0.045;}); ps.forEach((p,i)=>{const u=(t*0.55+i*0.2)%1; p.position.set(pas?(i-2)*0.45:Math.sin(u*6.28)*0.08,pas?THREE.MathUtils.lerp(1.8,-1.8,u):THREE.MathUtils.lerp(-1.8,1.8,u),0);}); if(atp){atp.rotation.y+=0.04;atp.scale.setScalar(1+Math.sin(t*5)*0.16);} };
+        }
+      } else if (id === "energy") {
+        const sun=new THREE.Mesh(new THREE.SphereGeometry(0.3,16,16),new THREE.MeshBasicMaterial({color:0xfde047})); sun.position.set(-2.9,1.55,0); scene.add(sun);
+        const rMat=makeRayMat(0xfde047), ray1=new THREE.Mesh(new THREE.PlaneGeometry(0.32,1.8),rMat); ray1.position.set(-2.5,0.8,0); ray1.rotation.z=-0.45; scene.add(ray1);
+        const ch=new THREE.Mesh(new THREE.SphereGeometry(0.95,22,22),makeFresnelMat(0x15803d,0x4ade80,0.35,2.2)); ch.scale.set(1.38,0.84,0.92); ch.position.x=-2.1; scene.add(ch);
+        [-0.5,0,0.5].forEach((x)=>[-0.18,0,0.18].forEach((y)=>{const d=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,0.08,14),new THREE.MeshPhysicalMaterial({color:0x22c55e,clearcoat:0.6})); d.position.set(-2.1+x,y,0); scene.add(d);}));
+        const mt=new THREE.Mesh(new THREE.SphereGeometry(0.95,22,22),makeFresnelMat(0xc2410c,0xfb923c,0.38,2.2)); mt.scale.set(1.38,0.84,0.92); mt.position.x=2.1; scene.add(mt);
+        const cPts=[]; for(let i=0;i<=24;i++){const u=(i/24)*2-1; cPts.push(new THREE.Vector3(2.1+u*0.85,Math.sin(i*1.9)*0.34,Math.cos(i*1.1)*0.22));}
+        scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cPts),60,0.065,8,false),new THREE.MeshStandardMaterial({color:0xfb923c})));
+        const tp=[0,1,2,3,4].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,10),new THREE.MeshStandardMaterial({color:0x34d399,emissive:0x10b981,emissiveIntensity:1})); scene.add(m); return m;});
+        const bp=[0,1,2,3,4].map(()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,10),new THREE.MeshStandardMaterial({color:0x38bdf8,emissive:0x0284c7,emissiveIntensity:1})); scene.add(m); return m;});
+        const atp=new THREE.Mesh(new THREE.OctahedronGeometry(0.28,0),new THREE.MeshStandardMaterial({color:0xfbbf24,emissive:0xf59e0b,emissiveIntensity:1.5})); atp.position.set(2.8,0.98,0.35); scene.add(atp);
+        const ring=new THREE.Mesh(new THREE.RingGeometry(0.32,0.38,24),new THREE.MeshBasicMaterial({color:0xfde047,transparent:true,opacity:0.6,side:THREE.DoubleSide})); ring.position.copy(atp.position); scene.add(ring);
+        update = (t) => {
+          const day=state.daylight; sun.visible=day; ray1.visible=day; rMat.uniforms.uTime.value=t; ch.material.uniforms.uTime.value=t; mt.material.uniforms.uTime.value=t; ch.material.uniforms.uAlpha.value=day?0.35:0.14;
+          const u=t*0.45; tp.forEach((m,i)=>{m.visible=day;const p=(u+i*0.2)%1;m.position.set(-2.1+p*4.2,Math.sin(p*Math.PI)*1.38+0.12,0);}); bp.forEach((m,i)=>{const p=(u+i*0.2)%1;m.position.set(2.1-p*4.2,-Math.sin(p*Math.PI)*1.38-0.12,0);});
+          atp.rotation.y+=0.04; const rw=(t*0.9)%1; ring.scale.setScalar(0.8+rw*1.4); ring.material.opacity=(1-rw)*0.7; ring.lookAt(cam.position);
+        };
+      } else if (id === "genetics") {
+        const root=new THREE.Group(); scene.add(root);
+        if (state.genMode === "synth") {
+          const p1=[],p2=[]; for(let i=0;i<=26;i++){const y=(i-13)*0.13,a=i*0.32,bub=i>=10&&i<=16?0.92:0.48; p1.push(new THREE.Vector3(-1.9+Math.cos(a)*bub,y,Math.sin(a)*bub)); p2.push(new THREE.Vector3(-1.9-Math.cos(a)*bub,y,-Math.sin(a)*bub));}
+          const dm=new THREE.MeshPhysicalMaterial({color:0x38bdf8,clearcoat:0.7}); root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p1),60,0.065,8,false),dm),new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p2),60,0.065,8,false),dm));
+          const pol=new THREE.Mesh(new THREE.SphereGeometry(0.45,18,18),makeFresnelMat(0x06b6d4,0x67e8f9,0.45,2.0)); pol.position.set(-1.9,0,0); root.add(pol);
+          const mP=[]; for(let i=0;i<=14;i++)mP.push(new THREE.Vector3(-1.3+i*0.23,Math.sin(i*0.8)*0.12,0));
+          root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(mP),36,0.055,8,false),new THREE.MeshStandardMaterial({color:0xfbbf24,emissive:0xd97706,emissiveIntensity:0.5})));
+          const rb=new THREE.Group(); rb.position.x=1.85;
+          const rt=new THREE.Mesh(new THREE.SphereGeometry(0.62,18,18),makeFresnelMat(0x7e22ce,0xc084fc,0.55,2.0)); rt.position.y=0.24;
+          const rbt=new THREE.Mesh(new THREE.SphereGeometry(0.46,18,18),makeFresnelMat(0x9333ea,0xe879f9,0.5,2.0)); rbt.position.y=-0.36; rb.add(rt,rbt);
+          for(let i=0;i<8;i++){const aa=new THREE.Mesh(new THREE.SphereGeometry(0.11,10,10),new THREE.MeshPhysicalMaterial({color:[0xf43f5e,0x10b981,0x38bdf8][i%3],clearcoat:0.6})); aa.position.set(0.22+Math.sin(i*0.9)*0.22,0.75+i*0.18,0); rb.add(aa);}
+          root.add(rb); const trna=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.38,8),new THREE.MeshStandardMaterial({color:0x34d399})); root.add(trna);
+          update = (t) => { pol.material.uniforms.uTime.value=t; rb.scale.setScalar(1+Math.sin(t*3)*0.04); trna.position.set(1.85,THREE.MathUtils.lerp(1.55,0.35,(t*0.55)%1),0.35); root.rotation.y=Math.sin(t*0.35)*0.22; };
+        } else {
+          const mit=state.genMode==="mitosis", mMat=makeFresnelMat(mit?0x0284c7:0xe11d48,mit?0x38bdf8:0xfda4af,0.36,2.2), dMat=makeFresnelMat(mit?0x059669:0x7e22ce,mit?0x34d399:0xc084fc,0.38,2.2);
+          const par=new THREE.Mesh(new THREE.SphereGeometry(0.65,20,20),mMat); par.position.y=1.15; root.add(par);
+          const c1=new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.36,6,10),new THREE.MeshStandardMaterial({color:0x38bdf8})); c1.position.set(-0.1,1.15,0);
+          const c2=new THREE.Mesh(new THREE.CapsuleGeometry(0.06,0.36,6,10),new THREE.MeshStandardMaterial({color:0xf43f5e})); c2.position.set(0.1,1.15,0);
+          if(!mit){c1.rotation.z=-0.35;c2.rotation.z=0.35;} root.add(c1,c2);
+          (mit?[-1.35,1.35]:[-2.1,-0.7,0.7,2.1]).forEach((x,idx)=>{
+            const cell=new THREE.Mesh(new THREE.SphereGeometry(mit?0.6:0.46,18,18),dMat); cell.position.set(x,-0.8,0); root.add(cell);
+            const ch=new THREE.Mesh(new THREE.CapsuleGeometry(0.055,0.24,6,10),new THREE.MeshStandardMaterial({color:idx<2?0x38bdf8:0xf43f5e})); ch.position.set(x,-0.75,0); root.add(ch);
+            if(!mit){const tp=new THREE.Mesh(new THREE.SphereGeometry(0.068,8,8),new THREE.MeshStandardMaterial({color:(idx===0||idx===3)?0xf43f5e:0x38bdf8})); tp.position.set(x,-0.94,0); root.add(tp);}
+            else{const ch2=new THREE.Mesh(new THREE.CapsuleGeometry(0.055,0.24,6,10),new THREE.MeshStandardMaterial({color:0xf43f5e})); ch2.position.set(x+0.14,-0.75,0); ch.position.x=x-0.14; root.add(ch2);}
+          });
+          update = (t) => { mMat.uniforms.uTime.value=t; dMat.uniforms.uTime.value=t; root.rotation.y=Math.sin(t*0.35)*0.24; };
+        }
+      } else if (id === "ecology") {
+        if (state.ecoTab === "pyramid") {
+          const tiers=[{y:-1.1,rt:1.7,rb:2.15,c:0x10b981},{y:-0.34,rt:1.2,rb:1.65,c:0x38bdf8},{y:0.42,rt:0.75,rb:1.15,c:0xf59e0b},{y:1.16,rt:0.1,rb:0.7,c:0xf43f5e}];
+          tiers.forEach((tr)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(tr.rt,tr.rb,0.66,4),new THREE.MeshPhysicalMaterial({color:tr.c,transparent:true,opacity:0.72,roughness:0.18,clearcoat:0.9})); m.position.y=tr.y; scene.add(m);});
+          const hs=[0,1,2,3,4,5,6,7].map(()=>{const h=new THREE.Mesh(new THREE.SphereGeometry(0.1,10,10),new THREE.MeshBasicMaterial({color:0xfb923c})); scene.add(h); return h;});
+          update = (t) => { hs.forEach((m,i)=>{const p=(t*0.5+i*0.18)%1; m.position.set((i%2?1:-1)*(1.1+p*1.6),tiers[i%4].y+p*0.55,Math.sin(i*2)*0.55); m.scale.setScalar(1-p*0.55);}); };
+        } else {
+          const km=new THREE.MeshStandardMaterial({color:0x10b981,roughness:0.5}), kelps=[];
+          [-0.6,-0.2,0.2,0.6].forEach((x,idx)=>{ const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x,-1.65,0),new THREE.Vector3(x+0.1,-1.1,0.08),new THREE.Vector3(x-0.1,-0.6,-0.06),new THREE.Vector3(x+0.08,-0.15,0)]),18,0.08,8,false),km); scene.add(m); kelps.push({m,idx}); });
+          const um=new THREE.MeshStandardMaterial({color:0xa855f7}), us=[-1.45,1.45].map((x)=>{const u=new THREE.Mesh(new THREE.DodecahedronGeometry(0.4,0),um); u.position.set(x,-0.05,0); scene.add(u); return u;});
+          const fish=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.55,10),new THREE.MeshPhysicalMaterial({color:0x38bdf8,clearcoat:0.7})); fish.rotation.z=Math.PI/2; fish.position.set(0,-0.25,0.85); scene.add(fish);
+          const ot=new THREE.Mesh(new THREE.SphereGeometry(0.46,16,16),new THREE.MeshPhysicalMaterial({color:0xf59e0b,clearcoat:0.6,emissive:0xb45309,emissiveIntensity:0.35})); ot.position.set(0,1.35,0); scene.add(ot);
+          const lm1=new THREE.LineBasicMaterial({color:0x34d399});
+          scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-1.3,0),new THREE.Vector3(-1.45,-0.05,0)]),lm1), new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-1.3,0),new THREE.Vector3(1.45,-0.05,0)]),lm1));
+          const l3=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.45,-0.05,0),new THREE.Vector3(0,1.35,0)]),new THREE.LineBasicMaterial({color:0xfbbf24})), l4=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(1.45,-0.05,0),new THREE.Vector3(0,1.35,0)]),new THREE.LineBasicMaterial({color:0xfbbf24})); scene.add(l3,l4);
+          update = (t) => {
+            const rem=state.predatorRemoved;
+            kelps.forEach((k)=>{k.m.scale.lerp(new THREE.Vector3(rem?0.3:1,rem?0.28:1,rem?0.3:1),0.1); k.m.rotation.z=Math.sin(t*1.8+k.idx)*0.08;}); km.color.setHex(rem?0x78350f:0x10b981);
+            us.forEach((u)=>u.scale.lerp(new THREE.Vector3(rem?1.55:0.78,rem?1.55:0.78,rem?1.55:0.78),0.1)); um.color.setHex(rem?0xf43f5e:0xa855f7);
+            ot.scale.lerp(new THREE.Vector3(rem?0.001:0.95,rem?0.001:0.95,rem?0.001:0.95),0.12);
+            fish.scale.lerp(new THREE.Vector3(rem?0.001:1,rem?0.001:1,rem?0.001:1),0.1); fish.position.x=Math.sin(t*1.5)*0.7;
+            l3.visible=!rem; l4.visible=!rem; lm1.color.setHex(rem?0xef4444:0x34d399);
+          };
+        }
+      }
+
+      const ro = new ResizeObserver(() => { cam.aspect = c.clientWidth/c.clientHeight; cam.updateProjectionMatrix(); ren.setSize(c.clientWidth, c.clientHeight); });
+      ro.observe(c);
+      const clock = new THREE.Clock(); let raf;
+      function loop() { raf = requestAnimationFrame(loop); update(clock.getElapsedTime()); ctrl.update(); ren.render(scene, cam); }
+      loop();
+      threeCleanup = () => { cancelAnimationFrame(raf); ro.disconnect(); ctrl.dispose(); ren.dispose(); };
+    }
+
+    function renderAll() { renderDropdown(); renderMasteryBar(); renderHeroAndCards(); renderHud(); renderGraph(); renderFlashcards(); renderQuiz(); renderCoach(); }
+    window.addEventListener("keydown", (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      const cards = getDomain().flashcards;
+      if (e.code === "Space") { e.preventDefault(); state.flipped = !state.flipped; renderFlashcards(); }
+      else if (e.code === "ArrowRight") { state.flipped = false; state.cardIdx = (state.cardIdx + 1) % cards.length; renderFlashcards(); }
+      else if (e.code === "ArrowLeft") { state.flipped = false; state.cardIdx = (state.cardIdx - 1 + cards.length) % cards.length; renderFlashcards(); }
+    });
+    renderAll();
+    mountThreeScene();
+  </script>
+</body>
+</html>
